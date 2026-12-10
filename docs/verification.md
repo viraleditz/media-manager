@@ -20,7 +20,7 @@ The published benchmark checked **192 audible windows** and took a median **9.48
 - A generated spoken sentence was transcribed using the installed whisper.cpp CLI and a local large-v3-turbo model. The exported transcript contained both expected lines with timestamps.
 - The macOS USB adapter compiled and listed available capture devices. A fresh physical iPhone import with the release binary and a tap-through of the iOS Shortcuts interface were not exercised in this test. The host-side Shortcuts command returned the real local job count.
 - The Google Drive publisher verifies the authenticated Drive identity, original hashes, decision-specific rendered hashes, remote hashes and IDs. Tests use a simulated remote for reproducibility. Use the receipt from the particular team's authorized live delivery to establish cloud completion.
-- The public GitHub workflow exercises the synthetic pipeline on Linux and compiles the USB adapter on macOS. Windows operators can use Python and FFmpeg with a local source folder. Native Windows and individual mobile chat clients have not been certified end to end.
+- The [optional GitHub Actions workflow](../examples/github-actions.yml) runs the synthetic pipeline on Linux and compiles the USB adapter on macOS when installed under `.github/workflows/` by a repository operator with workflow permission. The release account can publish repository content but cannot install Actions workflows; this release's integration checks ran locally on macOS. Native Windows and individual mobile chat clients have not been certified end to end.
 
 No client recordings, transcript extracts, footage links, recipients, identifiers or accounts are included in these examples.
 
