@@ -25,6 +25,10 @@ class Delivery(unittest.TestCase):
         self.source = self.job / "Originals" / "A" / "clip.mov"
         self.source.parent.mkdir(parents=True)
         self.source.write_bytes(b"original fixture bytes")
+        save(
+            self.job / "inventory.json",
+            {"A/clip.mov": {"sha256": checksum(self.source)}},
+        )
         guide = self.job / "guide"
         guide.mkdir()
         (guide / "START HERE.md").write_text("[clip](../Originals/A/clip.mov)")

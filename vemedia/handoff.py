@@ -385,6 +385,20 @@ def deliver(job, remote, expected_email):
     if account.casefold() != expected_email.casefold() or "@" not in expected_email:
         raise ValueError("Remote identity did not match the requested team account")
     plan = read(job / "handoff.json")
+    actual_renders = (
+        read(job / "active-edits.json") if (job / "active-edits.json").exists() else {}
+    )
+    if plan["renders"] != actual_renders:
+        raise ValueError(
+            "Editor selections changed. Rebuild the handoff before delivery."
+        )
+    actual_inventory = read(job / "inventory.json")
+    if {k: r["sha256"] for k, r in actual_inventory.items()} != {
+        r["original"]: r["original_sha256"] for r in plan["inventory"]
+    }:
+        raise ValueError(
+            "Original inventory changed. Rebuild the handoff before delivery."
+        )
 
     def send(src, dst, files=None):
         args = []
