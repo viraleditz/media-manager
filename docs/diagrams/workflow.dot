@@ -1,0 +1,17 @@
+digraph workflow {
+  graph [rankdir=LR,bgcolor="white",pad=0.25,ranksep=0.45];
+  node [shape=box,style="rounded,filled",fillcolor="#f4f6fa",color="#738194",fontname="Helvetica",fontsize=10];
+  edge [color="#64748b",fontname="Helvetica",fontsize=9];
+  source [label="Camera card / iPhone\noriginal export"];
+  archive [label="Hash while copying\nindependent archive readback"];
+  analyze [label="One decode per\nunique recording"];
+  sync [label="Waveform anchors\noffset + drift"];
+  review [label="Listen per range\nchoose mic + channel"];
+  editor [label="Both full-length angles\nverify picture and sound"];
+  native [label="Original sound for\nsolo / uncertain ranges"];
+  guide [label="Editor guide, transcripts,\nranked cuts + audio map"];
+  drive [label="Team Drive\nverify remote contents"];
+  source -> archive -> analyze -> sync -> review -> editor -> guide -> drive;
+  sync -> native [label="no match"];native -> guide;
+  analyze -> guide [label="review"];
+}

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+*.wav
+*.mov
+*.mp4
+.jobs/

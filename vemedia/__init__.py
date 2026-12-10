@@ -1,0 +1,1 @@
+"""Viral Editz media manager."""
