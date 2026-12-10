@@ -315,7 +315,7 @@ def render_one(job, target, edited):
         ).encode()
     ).hexdigest()
     # Per-version destinations keep any previously delivered copy retrievable.
-    out = job / "Editor copies" / key[:16] / (Path(target).name + ".mov")
+    out = job / "Editor copies" / key[:16] / Path(target).with_suffix(".mov").name
     receipt = out.with_suffix(".receipt.json")
     if receipt.is_file() and out.is_file():
         checked = read(receipt)

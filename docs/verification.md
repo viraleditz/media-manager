@@ -14,6 +14,7 @@ The measured local benchmark produced **12 byte-identical editor copies** at bot
 ## Tested paths
 
 - macOS arm64, Python 3.14.7, NumPy 2.3.5, SciPy 1.17.0 and FFmpeg 9.0.1.
+- A separate clean checkout and new virtual environment installed the pinned dependencies, passed all seven regression tests, generated a timestamped still, and rediscovered the known two-angle match through the documented CLI.
 - A generated spoken sentence was transcribed using the installed whisper.cpp CLI and a local large-v3-turbo model. The exported transcript contained both expected lines with timestamps.
 - The macOS USB adapter compiled and listed available capture devices. A fresh physical iPhone import with the release binary and a tap-through of the iOS Shortcuts interface were not exercised in this test. The host-side Shortcuts command returned the real local job count.
 - The Google Drive publisher verifies the authenticated Drive identity, original hashes, decision-specific rendered hashes, remote hashes and IDs. Tests use a simulated remote for reproducibility. Use the receipt from the particular team's authorized live delivery to establish cloud completion.
