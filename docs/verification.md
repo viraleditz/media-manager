@@ -42,6 +42,6 @@ No client recordings, transcript extracts, footage links, recipients, identifier
 
 ## Release security checks
 
-For 1.0.1 on December 10, 2026, Codex Security's scoped static review of the new audibility module returned zero findings. It traced the numerical inputs to their production callers. Bandit reported zero medium or high findings across the Python runner and adapters. The audit of the two pinned Python dependencies reported no known advisories.
+For 1.0.1 on December 10, 2026, the scoped Codex Security review of the new audibility module reached report writing and stopped at its configured cost ceiling. The final report retained zero findings and marked the scan incomplete. Bandit reported zero medium or high findings across the Python runner and adapters. The audit of the two pinned Python dependencies reported no known advisories. Version 1.0.2 corrects the scan status in these notes and contains the same runner as 1.0.1.
 
 For 1.0.0, the pinned Python dependency audit reported no known advisories on December 10, 2026. Bandit checked the runner and phone adapter and reported zero medium or high findings after the Drive identity request was restricted to a fixed HTTPS host without redirects. The scoped Codex Security scan of the archive/Drive boundary and phone runner stopped at its configured cost ceiling during threat modeling. It did not complete a vulnerability review. The tests independently exercise account mismatch, remote checksum mismatch and source tampering. Reassess the release for each deployment environment.

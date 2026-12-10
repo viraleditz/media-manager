@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.0.2
+
+Updated the verification record after the security scanner wrote its final status. Its scoped review stopped at the cost ceiling during report writing. The runner, tests and benchmark match version 1.0.1.
+
 ## 1.0.1
 
 Checks each reviewed dialogue interval for a quiet speaker, a clipped channel or a loud noise floor, then compares the actual encoded dialogue with the selected mic and gain. Issues identify the time on angle A so the operator can split a speaker turn, change mics, adjust clean gain or hold the line for an editor. Existing jobs can reuse their source archive and decisions. Re-render previous editor copies before publishing a new edition. [Tests and timings](docs/verification.md)
