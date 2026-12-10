@@ -362,10 +362,20 @@ def deliver(job, remote, expected_email):
     # rclone Drive lacks UserInfo; verify the same remote against Google's about API.
     # Keep its access token in memory and never put it in a URL, log or subprocess argv.
     cfg = configparser.ConfigParser(interpolation=None)
-    cfg.read_string(command("rclone", "config", "show", name).decode())
-    if cfg[name].get("type") != "drive":
-        raise ValueError("This publisher requires a Google Drive remote")
-    token = json.loads(cfg[name]["token"])["access_token"]
+    try:
+        cfg.read_string(command("rclone", "config", "show", name).decode())
+        backend = cfg[name].get("type")
+        token = (
+            json.loads(cfg[name]["token"])["access_token"]
+            if backend == "drive"
+            else None
+        )
+    except (configparser.Error, KeyError, ValueError, UnicodeError):
+        raise ValueError(
+            "Could not validate the signed-in Drive remote. Check rclone on the runner."
+        ) from None
+    if not token:
+        raise ValueError("This publisher requires an authenticated Google Drive remote")
     req = urllib.request.Request(
         "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
         headers={"Authorization": "Bearer " + token},
