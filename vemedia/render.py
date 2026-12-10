@@ -244,7 +244,7 @@ def output_qc(job, entries, target, output, segments):
                 k = int(s * RATE)
                 margin = int(0.065 * RATE)
                 begin = max(0, k - margin)
-                x = test[begin : k + len(y) + margin]
+                x = np.array(test[begin : k + len(y) + margin])
                 if len(x) < len(y):
                     continue
                 hits = np.abs(ncc(x, y))
