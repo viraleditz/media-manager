@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.0.3
+
+The media manager owns audio repair through a verified editor copy. Pending, improved and REVIEW rows persist in a private queue and block team delivery. Unrecoverable words require checked source comparisons and a specific alternate, clean cut or pickup. Native-only originals require listening coverage. Added single-angle repair plans, time-aligned spectral denoise, and a source-versus-output capture metadata check. Existing source archives and mic decisions are reusable. Re-render before rebuilding an existing handoff.
+
 ## 1.0.2
 
 Updated the verification record after the security scanner wrote its final status. Its scoped review stopped at the cost ceiling during report writing. The runner, tests and benchmark match version 1.0.1.

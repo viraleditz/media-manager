@@ -4,7 +4,7 @@ import numpy as np
 from .store import RATE, audio_data
 from .sync import ncc
 
-POLICY = "dialogue-levels-1"
+POLICY = "dialogue-and-source-metadata-2"
 QUIET_DBFS = -38.0
 HEALTHY_DBFS = -34.0
 

@@ -119,11 +119,24 @@ class Workflow(unittest.TestCase):
                 "end": 6.0,
                 "type": "overlapping voices",
                 "severity": "critical",
-                "status": "unresolved",
+                "status": "unrecoverable",
+                "unavailable_dialogue": "Final word of the answer.",
                 "attempted": "Compared both mics.",
                 "remaining": "Required line unintelligible.",
                 "editor_action": "Hold this line or select another take.",
                 "hold": True,
+                "source_checks": {
+                    "A/take0.mov": "Both channels are masked.",
+                    "B/take0.mov": "Alternate contains the same overlap.",
+                },
+                "checked_output_sha256": read(self.job / "active-edits.json")[
+                    "A/take0.mov"
+                ]["sha256"],
+                "fallback": {
+                    "kind": "pickup",
+                    "line": "Record the last word of the answer.",
+                    "why_no_clean_edit": "No clear take and the sentence needs that word.",
+                },
             },
         ]
         problem = self.root / "issues.json"
@@ -145,7 +158,8 @@ class Workflow(unittest.TestCase):
         self.assertNotIn(self.review["title"], msg)
         report = (self.job / "guide" / "audio-issues.csv").read_text()
         self.assertIn("repaired", report)
-        self.assertIn("unresolved", report)
+        self.assertIn("unrecoverable", report)
+        self.assertIn("Pickup required", msg)
         issues[0]["checked_output_sha256"] = "different"
         save(problem, issues)
         with self.assertRaisesRegex(ValueError, "active rendered checksum"):
@@ -180,10 +194,12 @@ class Workflow(unittest.TestCase):
         )
         self.run_tool("ingest", f'A={self.src/"A"}')
         self.run_tool("prepare")
-        self.run_tool("handoff")
+        result = self.run_tool("handoff")
+        self.assertFalse(result["ready"])
         self.assertIn(
-            "near-silence", (self.job / "guide" / "team-message.txt").read_text()
+            "near-silence", (self.job / "Internal" / "repair-queue.json").read_text()
         )
+
 
 if __name__ == "__main__":
     unittest.main()

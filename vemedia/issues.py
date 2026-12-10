@@ -59,20 +59,37 @@ def source_ranges(job, key, entries, channel=None, gain=0):
 
 def validate_manual(job, entries, renders, key, row):
     info = read(analysis_dir(job, entries[key]) / "probe.json")
-    if row.get("status") not in ("repaired", "improved", "unresolved", "intentional"):
+    if row.get("status") not in (
+        "repaired",
+        "improved",
+        "unresolved",
+        "intentional",
+        "checked",
+        "review",
+        "unrecoverable",
+    ):
         raise ValueError("Unknown issue status")
     if row.get("severity") not in SEVERITY:
         raise ValueError("Unknown issue severity")
     if not all(
         isinstance(row.get(k), str) and row[k].strip()
-        for k in ("type", "attempted", "remaining", "editor_action")
+        for k in ("type", "attempted", "remaining")
     ):
         raise ValueError(
-            "Each issue needs type, action attempted, residual and editor action"
+            "Each issue needs a type, manager action attempted and remaining condition"
         )
     start, end = row["start"], row["end"]
     if not 0 <= start < end <= info["duration"] + 0.001:
         raise ValueError("Audio issue outside its source interval")
+    if row["status"] == "checked" and (
+        row["type"] != "native audio check"
+        or start != 0
+        or abs(end - info["duration"]) > 0.01
+        or row.get("checked_output_sha256") != entries[key]["sha256"]
+    ):
+        raise ValueError(
+            "A native audio check covers the full recording and must identify its archive SHA-256"
+        )
     if row["status"] in ("improved", "repaired"):
         editor = renders.get(key)
         if not editor or row.get("checked_output_sha256") != editor["sha256"]:
@@ -87,11 +104,12 @@ def validate_manual(job, entries, renders, key, row):
         if cover + 0.002 < end - start:
             raise ValueError("Claimed repair extends outside approved rendered ranges")
     if (
-        row["status"] == "unresolved"
-        and row["severity"] == "critical"
-        and not row.get("hold")
+        row["status"] == "intentional"
+        and row.get("checked_output_sha256") != renders.get(key, entries[key])["sha256"]
     ):
-        raise ValueError("Mark critical unresolved dialogue as hold")
+        raise ValueError(
+            "Verify intentional ambience or silence by listening to the selected file and recording its checksum"
+        )
     return {
         **row,
         "source": key,
@@ -146,6 +164,7 @@ def collect(job, entries, renders, manual):
                 if any(
                     f["source"] == key
                     and f["type"] == kind
+                    and f["status"] != "repaired"
                     and f["start"] <= start + 0.01
                     and f["end"] >= end - 0.01
                     for f in findings
@@ -173,7 +192,7 @@ def collect(job, entries, renders, manual):
                                 else "Distortion may remain."
                             )
                         ),
-                        "editor_action": (
+                        "manager_action": (
                             "Check for intended B-roll. If dialogue is required, find a clean alternate or hold the cut."
                             if quiet
                             else (
@@ -187,6 +206,15 @@ def collect(job, entries, renders, manual):
                     }
                 )
         if key in renders and renders[key]["levels"]["flag_hot_peak"]:
+            if any(
+                f["source"] == key
+                and f["type"] == "hot true peak"
+                and f["status"] != "repaired"
+                and f["start"] <= 0.01
+                and f["end"] >= meta["duration"] - 0.01
+                for f in findings
+            ):
+                continue
             findings.append(
                 {
                     "source": key,
@@ -197,7 +225,7 @@ def collect(job, entries, renders, manual):
                     "status": "unresolved",
                     "attempted": "Measured final editor-copy true peak.",
                     "remaining": "Programme peak exceeds -1 dBTP.",
-                    "editor_action": "Check hot passages; adjust gain or limiting and verify the exported peak.",
+                    "manager_action": "Check hot passages; adjust gain or limiting and verify the exported peak.",
                     "hold": False,
                     "evidence": "rendered programme measurement",
                 }

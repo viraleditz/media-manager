@@ -7,11 +7,16 @@ digraph workflow {
   analyze [label="One decode per\nunique recording"];
   sync [label="Waveform anchors\noffset + drift"];
   review [label="Listen per speaker and range\nscreen mic, noise and active level"];
-  editor [label="Both full-length angles\nverify picture, sync and decoded level"];
-  native [label="Original sound for\nsolo / uncertain ranges"];
+  editor [label="Prepared editor angles\nverify sound, sync, picture + capture metadata"];
+  native [label="Native source\nlisten or repair on its own timeline"];
+  queue [label="Private media-manager queue\nrepair, re-render and listen"];
   guide [label="Editor guide, transcripts,\nranked cuts + audio holds"];
   drive [label="Team Drive\nverify remote contents"];
   source -> archive -> analyze -> sync -> review -> editor -> guide -> drive;
-  sync -> native [label="no match"];native -> guide;
-  analyze -> guide [label="review"];
+  sync -> native [label="no match"];
+  native -> review [label="repair"];
+  native -> guide [label="checked"];
+  editor -> queue [label="open issue"];
+  queue -> review [label="repair"];
+  queue -> guide [label="checked cut / alternate / pickup"];
 }

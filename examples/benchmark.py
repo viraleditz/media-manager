@@ -40,7 +40,8 @@ def run(job, src, rows, jobs):
         save(path, data)
         decisions.append(str(path))
     verified = call("render", *decisions, "--jobs", str(jobs))
-    call("handoff", "--review", str(src / "review.json"))
+    if not call("handoff", "--review", str(src / "review.json"))["ready"]:
+        raise RuntimeError("Synthetic editor handoff has an unresolved repair")
     elapsed = time.perf_counter() - start
     receipts = read(job / "active-edits.json")
     outputs = {k: r["sha256"] for k, r in receipts.items()}

@@ -15,6 +15,7 @@ The measured local benchmark produced **12 byte-identical editor copies** at bot
 | --- | ---: | ---: | ---: | ---: |
 | [1.0.0](benchmark.json) | 9.48 s | 3.51 s | 2.70× | 192 |
 | [1.0.1](benchmark-v1.0.1.json) | 14.46 s | 5.12 s | 2.82× | 208 |
+| [1.0.3](benchmark-v1.0.3.json) | 10.99 s | 4.71 s | 2.33× | 208 |
 
 Each comparison uses the same version at both worker settings. Local machine load differed between releases. Use the command above on the intended runner to choose its worker count.
 
@@ -31,6 +32,8 @@ The [executable regressions](../tests/test_audibility.py) also exercise a 23 dB 
 
 ## Tested paths
 
+The [repair-gate tests](../tests/test_repair_gate.py) cover a previously ready job revoked by an open issue, an unfinished repair staying private on retries, an unreviewed native original, an editorial row marked REVIEW or “attempt repair”, the exact replacement interval and checksum, and the pickup fallback. A native-timebase FFmpeg denoise on generated modulated audio reduced its measured background floor by over 3 dB, retained active level within 8 dB and matched waveform timing within 10 ms. A synthetic MOV fixture with captured time and a native timecode track was deliberately stripped and rejected. The metadata check compares timecode, captured timestamps, video side-data and auxiliary track signatures exposed by FFprobe. Proprietary track payloads still require format-specific verification.
+
 - macOS arm64, Python 3.14.7, NumPy 2.3.5, SciPy 1.17.0 and FFmpeg 9.0.1.
 - For 1.0.0, a separate clean checkout and new virtual environment installed the pinned dependencies, passed all seven original regression tests, generated a timestamped still, and rediscovered the known two-angle match through the documented CLI. The 1.0.1 suite adds four dialogue audibility regressions.
 - A generated spoken sentence was transcribed using the installed whisper.cpp CLI and a local large-v3-turbo model. The exported transcript contained both expected lines with timestamps.
@@ -41,6 +44,8 @@ The [executable regressions](../tests/test_audibility.py) also exercise a 23 dB 
 No client recordings, transcript extracts, footage links, recipients, identifiers or accounts are included in these examples.
 
 ## Release security checks
+
+For 1.0.3 on December 10, 2026, Bandit reported zero medium or high findings and the pinned dependency audit reported no known advisories. The separate scoped Codex Security review of the repair gate stopped at its cost ceiling while reviewing files. Its final report retained zero findings and marked the scan incomplete.
 
 For 1.0.1 on December 10, 2026, the scoped Codex Security review of the new audibility module reached report writing and stopped at its configured cost ceiling. The final report retained zero findings and marked the scan incomplete. Bandit reported zero medium or high findings across the Python runner and adapters. The audit of the two pinned Python dependencies reported no known advisories. Version 1.0.2 corrects the scan status in these notes and contains the same runner as 1.0.1.
 

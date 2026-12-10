@@ -115,9 +115,10 @@ class DialogueLevels(unittest.TestCase):
             row["use"] = "b"
         with self.assertRaisesRegex(ValueError, "Selected dialogue.*(clipped|noisy)"):
             self.render()
-        self.cli("handoff")
+        self.assertFalse(self.cli("handoff")["ready"])
         self.assertIn(
-            "low active level", (self.job / "guide" / "audio-issues.csv").read_text()
+            "low active level",
+            (self.job / "Internal" / "repair-queue.json").read_text(),
         )
         for row in self.data["ranges"]:
             row["use"] = "a"

@@ -21,6 +21,7 @@ from .store import (
 )
 from .sync import ncc
 from .audibility import POLICY, output_level, screen_selection
+from .metadata import probe, verify_shot
 
 
 @lru_cache
@@ -44,7 +45,13 @@ def spans(job, decisions):
     by_file = {}
     for decision in decisions:
         match = decision["match"]
-        if not match.get("verified"):
+        native = (
+            match.get("kind") == "single_source"
+            and match["a"] == match["b"]
+            and match["rate"] == 1
+            and match["offset"] == 0
+        )
+        if not native and not match.get("verified"):
             raise ValueError("A decision needs a verified waveform match")
         a, b = match["a"], match["b"]
         rate, offset = match["rate"], match["offset"]
@@ -63,6 +70,17 @@ def spans(job, decisions):
                 raise ValueError("Select a mic after listening and record why")
             lo, hi = row["start"], row["end"]
             gain = row.get("gain_db", 0)
+            denoise = row.get("denoise_db", 0)
+            floor = row.get("noise_floor_db", -50)
+            if (
+                not finite(denoise)
+                or not (denoise == 0 or 0.01 <= denoise <= 97)
+                or not finite(floor)
+                or not -80 <= floor <= -20
+            ):
+                raise ValueError(
+                    "Denoise settings outside FFmpeg afftdn range; set denoise_db and measured noise_floor_db."
+                )
             if (
                 not all(finite(x) for x in (lo, hi, gain))
                 or not match["start"] - 0.00001 <= lo < hi <= match["end"] + 0.00001
@@ -76,7 +94,7 @@ def spans(job, decisions):
             ):
                 raise ValueError("Channel unavailable")
             audition = screen_selection(job, entries, match, row)
-            for target in (a, b):
+            for target in dict.fromkeys((a, b)):
                 start, end = (
                     (lo, hi)
                     if target == a
@@ -96,6 +114,8 @@ def spans(job, decisions):
                         "shift": shift,
                         "channel": ch,
                         "gain": gain,
+                        "denoise_db": denoise,
+                        "noise_floor_db": floor,
                         "basis": row["listening_note"],
                         "audibility": audition,
                     }
@@ -138,7 +158,17 @@ def sequence(job, entries, target, edited):
         out.append(native(cursor, duration))
     compact = []
     for r in out:
-        keys = ("source", "ratio", "shift", "channel", "gain", "basis", "audibility")
+        keys = (
+            "source",
+            "ratio",
+            "shift",
+            "channel",
+            "gain",
+            "denoise_db",
+            "noise_floor_db",
+            "basis",
+            "audibility",
+        )
         if (
             compact
             and all(compact[-1].get(k) == r.get(k) for k in keys)
@@ -175,15 +205,12 @@ def video_hash(path):
 
 
 def output_qc(job, entries, target, output, segments):
-    import json
-
     source = archive_path(job, target)
     expected_hash = video_hash(source)
     if expected_hash != video_hash(output):
         raise ValueError("Video packet checksum differs")
-    m = json.loads(
-        command("ffprobe", "-v", "error", "-show_streams", "-of", "json", output)
-    )
+    m = probe(output)
+    shot = verify_shot(probe(source), m)
     audio = next(x for x in m["streams"] if x["codec_type"] == "audio")
     video = next(x for x in m["streams"] if x["codec_type"] == "video")
     original = read(analysis_dir(job, entries[target]) / "probe.json")
@@ -311,6 +338,7 @@ def output_qc(job, entries, target, output, segments):
         "picture": original["picture"],
         "levels": report,
         "audio_qc_policy": POLICY,
+        "capture_metadata": shot,
         "audio_validation_windows": points,
     }
 
@@ -368,6 +396,14 @@ def render_one(job, target, edited):
             chain.append("aformat=channel_layouts=stereo")
         if abs(r["ratio"] - 1) > 1e-7:
             chain.append(f"atempo={r['ratio']:.10f}")
+        if r.get("denoise_db"):
+            # Pad the tail before compensating afftdn analysis latency at 48 kHz.
+            chain += [
+                "apad=pad_dur=0.10",
+                f"afftdn=nr={r['denoise_db']:.3f}:nf={r['noise_floor_db']:.3f}",
+                "atrim=start_sample=1200",
+                "asetpts=PTS-STARTPTS",
+            ]
         if r["gain"]:
             chain += [
                 "volume=%.4fdB" % r["gain"],
@@ -394,9 +430,17 @@ def render_one(job, target, edited):
             "0:v:0",
             "-map",
             "[result]",
+            "-map",
+            "0:d?",
+            "-map",
+            "0:s?",
             "-map_metadata",
             "0",
             "-c:v",
+            "copy",
+            "-c:d",
+            "copy",
+            "-c:s",
             "copy",
             "-c:a",
             "aac",

@@ -41,7 +41,7 @@ If one person sounds distant, listen to that person's line on both recordings. T
 
 ## Use your own assistant
 
-For noisy or unusable dialogue, the runner exports `audio-issues.csv` and `team-message.txt` with timecodes, attempted repairs, what remains and what the editor should do. Give it your listening findings with `handoff --issues audio-review.json`. Held sections stay out of the first-cut queue. [Audio issue format](docs/formats.md)
+The media manager compares the recordings, aligns the clearest mic, adjusts gain, removes noise where possible and checks the finished files. Feed the listening findings to `handoff --issues audio-review.json`. Open repairs stay in `Internal/repair-queue.json` and block delivery. The released guide contains precise edit decisions. For unrecoverable words, the manager provides a checked alternate, an exact clean cut or a pickup line. [Repair and hold format](docs/formats.md)
 
 | Where you work | How to use it |
 | --- | --- |
@@ -54,7 +54,7 @@ Model-neutral instructions and JSON are the integration surface. Tool access and
 
 ## Speed
 
-With the 1.0.1 audio checks enabled, six synthetic two-angle takes took a median **14.46 seconds with one worker and 5.12 seconds with four (2.82×)**. Both settings produced 12 byte-identical editor copies and checked 208 audible windows. The local benchmark leaves out USB import, transcription inference, human listening and upload. Adjust `--jobs` for the runner's available memory and bandwidth. Resuming reuses verified originals, audio caches and versioned receipts. [Timings](docs/benchmark-v1.0.1.json) · [Method and exclusions](docs/verification.md)
+With the 1.0.3 release gate, six synthetic two-angle takes took a median **10.99 seconds with one worker and 4.71 seconds with four (2.33×)**. Both settings produced 12 byte-identical editor copies, checked 208 audible windows and passed the handoff gate. The local benchmark excludes USB import, transcription inference, human listening and upload. Adjust `--jobs` for the runner's memory and bandwidth. Resuming reuses verified originals, audio caches and versioned receipts. [Timings](docs/benchmark-v1.0.3.json) · [Method and exclusions](docs/verification.md)
 
 ## Workflow
 

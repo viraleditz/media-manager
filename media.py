@@ -66,6 +66,11 @@ def parser():
     )
     c.add_argument("--range-seconds", type=float, default=15)
     c = cmds.add_parser(
+        "solo-plan",
+        help="Prepare a native-timeline mic and noise repair decision for a single recording.",
+    )
+    c.add_argument("source")
+    c = cmds.add_parser(
         "discover", help="Find verified matches among cross-camera recordings."
     )
     c.add_argument(
@@ -189,6 +194,47 @@ def main(args):
             return {"source": args.source, "time": args.seconds, "frame": str(out)}
         if args.action == "match":
             return match_pair(job, args.a, args.b, args.offset_hint, args.range_seconds)
+        if args.action == "solo-plan":
+            entries = read(job / "inventory.json")
+            entry = entries[args.source]
+            info = read(analysis_dir(job, entry) / "probe.json")
+            if not info["channels"]:
+                raise ValueError(
+                    "No recorded audio stream for a native repair. Check a verified alternate or prepare a pickup."
+                )
+            key = hashlib.sha256(
+                ("native:" + args.source + ":" + entry["sha256"]).encode()
+            ).hexdigest()[:20]
+            path = job / "decisions" / (key + ".json")
+            if not path.exists():
+                m = {
+                    "kind": "single_source",
+                    "verified": False,
+                    "a": args.source,
+                    "b": args.source,
+                    "rate": 1,
+                    "offset": 0,
+                    "a_sha256": entry["sha256"],
+                    "b_sha256": entry["sha256"],
+                    "start": 0,
+                    "end": info["duration"],
+                }
+                save(
+                    path,
+                    {
+                        "match": m,
+                        "ranges": [
+                            {
+                                "start": 0,
+                                "end": info["duration"],
+                                "use": None,
+                                "listening_note": "",
+                            }
+                        ],
+                    },
+                )
+                save(job / "matches" / (key + ".json"), m)
+            return {"decision": str(path), "timeline": "single recorded source"}
         if args.action == "discover":
             entries = read(job / "inventory.json")
             pairs = (
@@ -271,6 +317,12 @@ def main(args):
                 outputs.append(str(target))
             return {"synchronized_auditions": outputs}
         if args.action == "render":
+            state = job / "Internal" / "render-state.json"
+            save(
+                state,
+                {"state": "incomplete", "decisions": [str(p) for p in args.decisions]},
+            )
+            save(job / "handoff.json", {"ready": False})
             if args.jobs < 1:
                 raise ValueError("Worker count must be positive")
             docs = [read(f) for f in args.decisions]
@@ -287,6 +339,10 @@ def main(args):
                 r = list(pool.map(lambda k: render_one(job, k, by_file[k]), by_file))
             # The argument list is a complete edition. Previous copies remain on disk.
             save(job / "active-edits.json", {x["source"]: x for x in r})
+            save(
+                state,
+                {"state": "checked", "decisions": [str(p) for p in args.decisions]},
+            )
             return {
                 "verified_editor_copies": len(r),
                 "audio_check_windows": sum(
@@ -304,7 +360,10 @@ def main(args):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(main(parser().parse_args()), indent=2, allow_nan=False))
+        result = main(parser().parse_args())
+        print(json.dumps(result, indent=2, allow_nan=False))
+        if result.get("ready") is False:
+            sys.exit(3)
     except (ValueError, OSError, KeyError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         sys.exit(1)

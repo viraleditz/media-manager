@@ -8,9 +8,19 @@ import shutil
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
-from .store import analysis_dir, archive_path, checksum, command, read, save, VIDEO
+from .store import (
+    analysis_dir,
+    archive_path,
+    checksum,
+    command,
+    read,
+    save,
+    signature,
+    VIDEO,
+)
 from .issues import collect
 from .audibility import require_current
+from .repair import HANDOFF_POLICY, disposition, require_ready, update_review
 
 
 def text_file(path, txt):
@@ -77,22 +87,48 @@ def transcribe(job, model, executable):
 
 
 def handoff(job, review_path, issue_path=None, folder_url=None):
+    # A failed rebuild must not leave an earlier delivery plan authorized.
+    stage = job / "guide"
+    previous = read(job / "handoff.json") if (job / "handoff.json").exists() else {}
+    if stage.is_dir() and previous.get("ready", True) and previous:
+        retired = job / "Internal" / "earlier-guides"
+        retired.mkdir(parents=True, exist_ok=True)
+        stage.rename(Path(tempfile.mkdtemp(dir=retired)) / "guide")
+    save(job / "handoff.json", {"policy": HANDOFF_POLICY, "ready": False})
+    block_text = "Handoff pending. The media manager is preparing the editor files."
+    text_file(stage / "team-message.txt", block_text + "\n")
+    text_file(stage / "START HERE.md", "# Handoff pending\n\n" + block_text + "\n")
     entries = read(job / "inventory.json")
     review = read(review_path) if review_path else []
     renders = (
         read(job / "active-edits.json") if (job / "active-edits.json").exists() else {}
     )
     require_current(renders)
-    stage = job / "guide"
     if folder_url and not re.fullmatch(r"https://[^\s]+", folder_url):
         raise ValueError("Use an HTTPS team folder link")
-    issues = collect(job, entries, renders, read(issue_path) if issue_path else [])
+    issues = collect(
+        job, entries, renders, update_review(job, entries, renders, issue_path, review)
+    )
+    open_repairs, issues = disposition(job, entries, renders, issues)
+    if open_repairs:
+        return {
+            "ready": False,
+            "open_repairs": len(open_repairs),
+            "owner": "media manager",
+            "repair_queue": "Internal/repair-queue.json",
+        }
     stage.mkdir(parents=True, exist_ok=True)
     cuts = []
     inventory = []
     transcripts = {}
     for key, e in entries.items():
         editor = renders.get(key)
+        original = archive_path(job, key)
+        if (
+            signature(original) != e["archive_stat"]
+            and checksum(original) != e["sha256"]
+        ):
+            raise ValueError(f"Archived source changed before handoff: {key}")
         if editor and checksum(job / editor["file"]) != editor["sha256"]:
             raise ValueError(f"Editor copy changed: {key}")
         native = "Originals/" + key
@@ -172,7 +208,18 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
         ["original", "original_sha256", "use_this_file", "audio", "transcript"],
     )
     issue_rows = [
-        {**r, "in": timestamp(r["start"]), "out": timestamp(r["end"])} for r in issues
+        {
+            **r,
+            "in": timestamp(r["start"]),
+            "out": timestamp(r["end"]),
+            "attempted": "Checked the recorded sources and verified the selected file.",
+            "remaining": (
+                r.get("unavailable_dialogue", "")
+                if r["status"] == "unrecoverable"
+                else ""
+            ),
+        }
+        for r in issues
     ]
     write_csv(
         "audio-issues.csv",
@@ -225,6 +272,7 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
                         "source layout" if r["channel"] is None else r["channel"]
                     ),
                     "gain_db": r["gain"],
+                    "denoise_db": r.get("denoise_db", 0),
                     "basis": r.get("basis", "native fallback"),
                     "true_peak_dbfs": (
                         editor["levels"]["true_peak_dbfs"] if editor else ""
@@ -245,6 +293,7 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
             "audio_in",
             "channel",
             "gain_db",
+            "denoise_db",
             "basis",
             "true_peak_dbfs",
             "loudness_lufs",
@@ -266,7 +315,7 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
             "reason",
         ],
     )
-    pending = [r for r in issue_rows if r["status"] in ("unresolved", "improved")]
+    pending = [r for r in issue_rows if r["status"] == "unrecoverable"]
     ready = [r for r in cuts if r["status"] == "cut"]
     team = [
         "Editor handoff",
@@ -274,13 +323,13 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
         "",
     ]
     if pending:
-        team.append("Audio issues to address first")
+        team.append("Unavailable dialogue and prepared edit decisions")
         for r in pending:
             team.append(
-                f"{r['severity'].upper()} {'HOLD ' if r['hold'] else ''}{r['source']} {r['in']}–{r['out']} · {r['type']}. {r['remaining']} {r['editor_action']}"
+                f"{r['severity'].upper()} HOLD {r['source']} {r['in']}–{r['out']} · {r['editor_action']}"
             )
     else:
-        team.append("No unresolved audio issues recorded in this handoff.")
+        team.append("No unavailable dialogue reported.")
     team += [
         "",
         "Open 00 START HERE. Use originals.csv for the editor copy and audio-map.csv for the mic on each span.",
@@ -299,7 +348,7 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
         f"{len(entries)} original files. {len(renders)} full-length editor copies with reviewed mic decisions.",
         "",
         "Open the source link for each ranked cut or use the use_this_file column in originals.csv. Ranges outside approved overlaps retain the camera audio.",
-        f"Audio issues: {len(pending)} unresolved or partially improved. Read audio-issues.csv for the source, exact time, repair attempted, remaining issue and editor action. Held cuts are excluded below.",
+        f"{len(pending)} timecoded dialogue holds. Read audio-issues.csv for the prepared edit decisions. Held lines are excluded from the first cuts.",
         "",
         "## First cuts",
         "",
@@ -331,6 +380,8 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
             )
     text_file(stage / "START HERE.md", "\n".join(lines) + "\n")
     plan = {
+        "policy": HANDOFF_POLICY,
+        "ready": True,
         "inventory": inventory,
         "renders": renders,
         "guide_hashes": {
@@ -341,6 +392,7 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
     }
     save(job / "handoff.json", plan)
     return {
+        "ready": True,
         "originals": len(inventory),
         "editor_copies": len(renders),
         "cuts": len(cuts),
@@ -351,6 +403,8 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
 
 
 def deliver(job, remote, expected_email):
+    plan = read(job / "handoff.json")
+    require_ready(plan)
     if not re.fullmatch(r"[a-zA-Z0-9_-]+:[^\n\r]+", remote) or ".." in remote.partition(
         ":"
     )[2].split("/"):
@@ -393,7 +447,6 @@ def deliver(job, remote, expected_email):
         conn.close()
     if account.casefold() != expected_email.casefold() or "@" not in expected_email:
         raise ValueError("Remote identity did not match the requested team account")
-    plan = read(job / "handoff.json")
     require_current(plan["renders"])
     actual_renders = (
         read(job / "active-edits.json") if (job / "active-edits.json").exists() else {}

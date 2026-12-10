@@ -13,6 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from vemedia.handoff import deliver
+from vemedia.repair import HANDOFF_POLICY
 from vemedia.store import checksum, save
 
 
@@ -38,6 +39,8 @@ class Delivery(unittest.TestCase):
         save(
             self.job / "handoff.json",
             {
+                "ready": True,
+                "policy": HANDOFF_POLICY,
                 "inventory": [
                     {"original": "A/clip.mov", "original_sha256": checksum(self.source)}
                 ],
