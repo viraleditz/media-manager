@@ -8,23 +8,23 @@
   "workers": 4,
   "seconds": {
     "sequential": [
-      10.6584,
-      9.9699,
-      9.5039
+      9.6538,
+      9.1329,
+      9.4783
     ],
     "parallel": [
-      3.2211,
-      3.1899,
-      3.0206
+      3.5108,
+      3.943,
+      3.5138
     ]
   },
   "median_seconds": {
-    "sequential": 9.9699,
-    "parallel": 3.1899
+    "sequential": 9.4783,
+    "parallel": 3.5138
   },
-  "speedup": 3.125,
+  "speedup": 2.697,
   "verified_output_files": 12,
-  "voice_check_windows": 72,
+  "voice_check_windows": 192,
   "outputs_identical_by_sha256": true,
   "scope": "Local ingest, archive readback, prepare, verified alignment, synthetic mic decisions, render, output QC and guide. Excludes capture import, human listening, transcript inference, network transfer and messaging."
 }

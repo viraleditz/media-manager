@@ -220,9 +220,15 @@ def output_qc(job, entries, target, output, segments):
             if r["end"] - r["start"] < 0.45:
                 continue
             info, raw = audio_data(job, r["source"], entries)
-            for fraction in (0.2, 0.5, 0.8):
-                center = r["start"] + (r["end"] - r["start"]) * fraction
-                size = min(0.7, (r["end"] - r["start"]) * 0.25)
+            length = r["end"] - r["start"]
+            # Check every second of longer spans, plus the short tail near a mic switch.
+            centers = np.linspace(
+                r["start"] + min(0.35, length * 0.2),
+                r["end"] - min(0.35, length * 0.2),
+                max(3, math.ceil(length) + 1),
+            )
+            for center in centers:
+                size = min(0.7, length * 0.25)
                 s = center - size / 2
                 donor = (s * r["ratio"] + r["shift"] - info["audio_offset"]) * RATE
                 if donor < 0:

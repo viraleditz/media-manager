@@ -37,6 +37,11 @@ def parser():
     )
     cmds = p.add_subparsers(dest="action", required=True)
     c = cmds.add_parser(
+        "start", help="Ingest, verify and prepare a shoot in one command."
+    )
+    c.add_argument("sources", nargs="+", metavar="LABEL=FOLDER")
+    c.add_argument("--jobs", type=int, default=2)
+    c = cmds.add_parser(
         "ingest", help="Stream sources to an independently verified archive."
     )
     c.add_argument("sources", nargs="+", metavar="LABEL=FOLDER")
@@ -132,11 +137,19 @@ def match_pair(job, a, b, hint, step):
 
 def main(args):
     job = args.job.expanduser().resolve()
-    if args.action == "ingest":
-        job.mkdir(parents=True, exist_ok=True)
+    if args.action in ("start", "ingest"):
+        job.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not job.is_dir():
         raise ValueError("Choose the job folder created by ingest.")
     with exclusive(job):
+        if args.action == "start":
+            if args.jobs < 1:
+                raise ValueError("Worker count must be positive")
+            return {
+                "intake": ingest(job, args.sources),
+                "archive": verify(job),
+                "analysis": prepare(job, args.jobs),
+            }
         if args.action == "ingest":
             return ingest(job, args.sources)
         if args.action == "verify":

@@ -6,6 +6,8 @@ Give editors either full-length camera angle with the clearest available dialogu
 
 ## Install once
 
+For an assistant with a skills directory, unpack the release ZIP there and enable the `viral-editz-media-manager` skill. Others can read the same SKILL.md from any checkout. Install the runner dependencies on the computer doing the processing.
+
 Use Python 3.11–3.14, FFmpeg/ffprobe 8 or newer, and a drive with room for the shoot and editor copies. The tested versions are in [verification](docs/verification.md). On Windows use `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
 
 ```sh
@@ -20,9 +22,7 @@ Create the demo in an empty temporary directory. It contains generated tones sha
 
 ```sh
 .venv/bin/python examples/demo.py /tmp/ve-demo
-.venv/bin/python media.py --job /tmp/ve-job ingest A=/tmp/ve-demo/A B=/tmp/ve-demo/B
-.venv/bin/python media.py --job /tmp/ve-job verify
-.venv/bin/python media.py --job /tmp/ve-job prepare --jobs 2
+.venv/bin/python media.py --job /tmp/ve-job start --jobs 2 A=/tmp/ve-demo/A B=/tmp/ve-demo/B
 .venv/bin/python media.py --job /tmp/ve-job match A/take0.mov B/take0.mov --range-seconds 6
 ```
 

@@ -11,6 +11,8 @@ The synthetic workflow tests cover two recordings with a 350 ms offset, an in-ta
 
 The measured local benchmark produced **12 byte-identical editor copies** at both worker settings. A fresh job directory was created for each trial. Trials alternated their order and included ingest, SHA-256 archive readback, preparation, waveform matching, synthetic mic decisions, both-angle rendering, output checks, issue measurement and the editor guide. Fixture generation was outside the clock. Exact per-run timings and medians are in [benchmark.json](benchmark.json). OS file caches were available to both settings. The benchmark does not measure real human listening, USB transfer, model inference, remote API throttling, upload bandwidth or remote message delivery. Time those stages separately on the next production shoot before quoting a whole-job improvement.
 
+The published benchmark checked **192 audible windows** and took a median **9.48 seconds sequentially** and **3.51 seconds with four workers** (2.70×). The jobs contained six synthetic two-angle takes. Use the benchmark command on the intended runner to select its worker count.
+
 ## Tested paths
 
 - macOS arm64, Python 3.14.7, NumPy 2.3.5, SciPy 1.17.0 and FFmpeg 9.0.1.

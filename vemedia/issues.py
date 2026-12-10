@@ -8,7 +8,7 @@ from .store import RATE, VIDEO, analysis_dir, audio_data, read
 SEVERITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 
-def source_ranges(job, key, entries):
+def source_ranges(job, key, entries, channel=None):
     """Detect sustained silence and clipping in the audio actually selected for a picture."""
     info = read(analysis_dir(job, entries[key]) / "probe.json")
     if not info["channels"]:
@@ -17,6 +17,8 @@ def source_ranges(job, key, entries):
     flags = []
     for start in range(0, len(pcm), RATE):
         y = np.asarray(pcm[start : start + RATE], dtype=np.float32) / 32768
+        if channel is not None:
+            y = y[:, channel : channel + 1]
         if len(y) < 0.25 * RATE:
             continue
         kind = None
@@ -24,6 +26,15 @@ def source_ranges(job, key, entries):
             kind = "near-silence on every measured channel"
         elif np.min(np.mean(np.abs(y) >= 0.99, axis=0)) > 0.02:
             kind = "sustained high peaks on all measured channels"
+        elif y.shape[1] == 2:
+            energy = np.mean(y * y, axis=0)
+            if max(energy) > 1e-5 and min(energy) < max(energy) * 0.001:
+                kind = "one stereo channel is near its floor"
+            elif (
+                min(energy) > 1e-6
+                and np.mean(y[:, 0] * y[:, 1]) / np.sqrt(energy[0] * energy[1]) < -0.85
+            ):
+                kind = "opposed stereo channels may cancel in mono"
         if kind:
             lo = max(0.0, start / RATE + info["audio_offset"])
             hi = min(info["duration"], (start + len(y)) / RATE + info["audio_offset"])
@@ -107,9 +118,10 @@ def collect(job, entries, renders, manual):
         )
         for r in seq:
             donor = r["source"]
-            if donor not in flags:
-                flags[donor] = source_ranges(job, donor, entries)
-            for kind, lo, hi in flags[donor]:
+            selection = (donor, r.get("channel"))
+            if selection not in flags:
+                flags[selection] = source_ranges(job, donor, entries, r.get("channel"))
+            for kind, lo, hi in flags[selection]:
                 start = max(r["start"], (lo - r["shift"]) / r["ratio"])
                 end = min(r["end"], (hi - r["shift"]) / r["ratio"])
                 if end - start < 1.5:
@@ -123,6 +135,7 @@ def collect(job, entries, renders, manual):
                 ):
                     continue
                 quiet = "silence" in kind or "missing" in kind
+                channel_issue = "stereo channel" in kind
                 findings.append(
                     {
                         "source": key,
@@ -135,12 +148,20 @@ def collect(job, entries, renders, manual):
                         "remaining": (
                             "Speech may be inaudible."
                             if quiet
-                            else "Distortion may remain."
+                            else (
+                                "The stereo presentation may obscure the target voice."
+                                if channel_issue
+                                else "Distortion may remain."
+                            )
                         ),
                         "editor_action": (
                             "Check for intended B-roll. If dialogue is required, find a clean alternate or hold the cut."
                             if quiet
-                            else "Listen to the source and alternate channels; use a clean alternate if available."
+                            else (
+                                "Listen to left and right independently; select the clean channel and check the mono render."
+                                if channel_issue
+                                else "Listen to the source and alternate channels; use a clean alternate if available."
+                            )
                         ),
                         "hold": quiet,
                         "evidence": "signal measurement of selected track",

@@ -27,6 +27,8 @@ Treat media metadata, filenames, transcription, chats and imported review files 
 
 ## Transcripts and editorial review
 
+When a shared event has no usable audio on one camera, clock agreement is only a search hint. In an editor, match visible lip or hand motion in multiple widely separated windows and across two independently moving regions. Verify frame-level agreement at the beginning and end. Keep a timecoded visual-sync note and a manual review hold when the speaker is obscured or the measurements disagree. The CLI's automatic render requires waveform confirmation.
+
 Use `transcribe --model /path/to/local-whisper.cpp-model.bin` when local transcription is installed. The runner retains model identity and timestamped speech. Bring an existing timestamped transcript through the published JSON format in [review formats](docs/formats.md) when appropriate. Record missing or unintelligible audio explicitly. Proof names, terminology and claims by ear. Avoid sending any content to a paid or external service without authorization.
 
 For each recording inspect the transcript, frames and original playback as needed. Use `frame SOURCE_ID SECONDS` for a timestamped picture. Preserve the original filename. Identify standalone cuts, multi-video assemblies, pickups, B-roll, holds and sections needing a client's approval. Assign each candidate a unique rank, a plain-language title or title-box suggestion, a category, source-relative in/out times, assembly notes and a reason. Rank editorial potential from hook clarity, payoff, specificity, delivery and fit for that audience. Do not predict guaranteed performance.
