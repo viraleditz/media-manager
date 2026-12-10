@@ -92,9 +92,11 @@ class Delivery(unittest.TestCase):
 
     def run_delivery(self, email="editors@example.org"):
         with patch("vemedia.handoff.command", side_effect=self.command), patch(
-            "urllib.request.urlopen",
-            return_value=io.BytesIO(b'{"user":{"emailAddress":"editors@example.org"}}'),
-        ):
+            "http.client.HTTPSConnection"
+        ) as connection:
+            response = io.BytesIO(b'{"user":{"emailAddress":"editors@example.org"}}')
+            response.status = 200
+            connection.return_value.getresponse.return_value = response
             return deliver(self.job, "team:sample", email)
 
     def test_published_ids_and_guide(self):

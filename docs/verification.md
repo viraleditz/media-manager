@@ -23,3 +23,7 @@ The published benchmark checked **192 audible windows** and took a median **9.48
 - The public GitHub workflow exercises the synthetic pipeline on Linux and compiles the USB adapter on macOS. Windows operators can use Python and FFmpeg with a local source folder. Native Windows and individual mobile chat clients have not been certified end to end.
 
 No client recordings, transcript extracts, footage links, recipients, identifiers or accounts are included in these examples.
+
+## Release security checks
+
+The pinned Python dependency audit reported no known advisories on December 10, 2026. Bandit checked the runner and phone adapter and reported zero medium or high findings after the Drive identity request was restricted to a fixed HTTPS host without redirects. The scoped Codex Security scan of the archive/Drive boundary and phone runner stopped at its configured cost ceiling during threat modeling. It did not complete a vulnerability review. The tests independently exercise account mismatch, remote checksum mismatch and source tampering. Reassess the release for each deployment environment.

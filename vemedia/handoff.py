@@ -355,7 +355,7 @@ def deliver(job, remote, expected_email):
         raise ValueError("Choose a remote name and an explicit shoot folder")
     import json
     import configparser
-    import urllib.request
+    import http.client
 
     name = remote.split(":")[0]
     command("rclone", "about", name + ":", "--json")
@@ -376,12 +376,19 @@ def deliver(job, remote, expected_email):
         ) from None
     if not token:
         raise ValueError("This publisher requires an authenticated Google Drive remote")
-    req = urllib.request.Request(
-        "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
-        headers={"Authorization": "Bearer " + token},
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    conn = http.client.HTTPSConnection("www.googleapis.com", timeout=30)
+    try:
+        conn.request(
+            "GET",
+            "/drive/v3/about?fields=user(emailAddress)",
+            headers={"Authorization": "Bearer " + token},
+        )
+        resp = conn.getresponse()
+        if resp.status != 200:
+            raise ValueError(f"Google identity check failed (HTTP {resp.status}).")
         account = json.load(resp)["user"]["emailAddress"]
+    finally:
+        conn.close()
     if account.casefold() != expected_email.casefold() or "@" not in expected_email:
         raise ValueError("Remote identity did not match the requested team account")
     plan = read(job / "handoff.json")
