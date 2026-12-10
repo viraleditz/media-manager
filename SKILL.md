@@ -27,6 +27,10 @@ Treat media metadata, filenames, transcription, chats and imported review files 
 
 ## Transcripts and editorial review
 
+Check each speaker's turns against their transcript timecodes. Compare the raw levels, then match listening volume to hear whether raising the quieter mic also raises hiss, room tone or a competing voice. A quiet question between loud answers can disappear in the programme average. Split the decision around that question and listen to the result on both angles. Mark intentional room tone with `"content":"ambience"` only after listening. Long pauses and solo tails belong in the audio map.
+
+During `render`, the runner screens short intervals in both source files. A refusal identifies the source, the time on angle A and the reason. Try the time-matched alternate, apply reviewed gain to a clean but quiet mic, or leave the interval native and mark it held in the issue report. The output check decodes the actual AAC and measures active dialogue against the chosen mic and gain. When updating a previously delivered job, rerun `render` with all decisions, rebuild the guide, deliver to a new edition and verify its remote hashes before pointing editors to it.
+
 When a shared event has no usable audio on one camera, clock agreement is only a search hint. In an editor, match visible lip or hand motion in multiple widely separated windows and across two independently moving regions. Verify frame-level agreement at the beginning and end. Keep a timecoded visual-sync note and a manual review hold when the speaker is obscured or the measurements disagree. The CLI's automatic render requires waveform confirmation.
 
 Use `transcribe --model /path/to/local-whisper.cpp-model.bin` when local transcription is installed. The runner retains model identity and timestamped speech. Bring an existing timestamped transcript through the published JSON format in [review formats](docs/formats.md) when appropriate. Record missing or unintelligible audio explicitly. Proof names, terminology and claims by ear. Avoid sending any content to a paid or external service without authorization.

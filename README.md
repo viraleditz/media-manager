@@ -37,6 +37,8 @@ Use the printed decision filepath with `audition` and `render`. Inside each revi
 
 Open `job/guide/START HERE.md`, `ranked-cuts.csv`, `originals.csv` and `audio-map.csv`. The local delivery tree stores originals under `Originals/` and versioned edits under `Editor copies/`. The Drive publisher resolves the editor guide links to the verified remote file IDs. [Complete operator workflow](SKILL.md)
 
+If one person sounds distant, listen to that person's line on both recordings. The runner checks short dialogue windows for level loss, clipping and a louder noise floor. It checks the decoded editor copy again. A quiet interviewer can need a different mic from the presenter in the same take. Upgrading an existing job? Run `render` again with its reviewed decisions, then publish a new verified edition. [Audio decisions and holds](docs/formats.md)
+
 ## Use your own assistant
 
 For noisy or unusable dialogue, the runner exports `audio-issues.csv` and `team-message.txt` with timecodes, attempted repairs, what remains and what the editor should do. Give it your listening findings with `handoff --issues audio-review.json`. Held sections stay out of the first-cut queue. [Audio issue format](docs/formats.md)
@@ -52,7 +54,7 @@ Model-neutral instructions and JSON are the integration surface. Tool access and
 
 ## Speed
 
-The [reproducible benchmark](docs/benchmark.json) compares one worker with four using the same cold jobs and identical output hashes. Adjust `--jobs` for available memory, disk bandwidth and concurrent work. Capture and upload time also depend on USB and network throughput. Resume uses the verified file journal, content-keyed audio caches, and versioned edit receipts. [Method and exclusions](docs/verification.md)
+With the 1.0.1 audio checks enabled, six synthetic two-angle takes took a median **14.46 seconds with one worker and 5.12 seconds with four (2.82×)**. Both settings produced 12 byte-identical editor copies and checked 208 audible windows. The local benchmark leaves out USB import, transcription inference, human listening and upload. Adjust `--jobs` for the runner's available memory and bandwidth. Resuming reuses verified originals, audio caches and versioned receipts. [Timings](docs/benchmark-v1.0.1.json) · [Method and exclusions](docs/verification.md)
 
 ## Workflow
 

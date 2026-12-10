@@ -1,0 +1,30 @@
+{
+  "platform": "Darwin arm64",
+  "python": "3.14.7",
+  "cold_job_each_run": true,
+  "takes": 6,
+  "angle_files": 12,
+  "seconds_per_source": 14,
+  "workers": 4,
+  "seconds": {
+    "sequential": [
+      12.3887,
+      14.4582,
+      17.0552
+    ],
+    "parallel": [
+      4.6268,
+      5.1184,
+      7.4957
+    ]
+  },
+  "median_seconds": {
+    "sequential": 14.4582,
+    "parallel": 5.1184
+  },
+  "speedup": 2.825,
+  "verified_output_files": 12,
+  "voice_check_windows": 208,
+  "outputs_identical_by_sha256": true,
+  "scope": "Local ingest, archive readback, prepare, verified alignment, synthetic mic decisions, render, output QC and guide. Excludes capture import, human listening, transcript inference, network transfer and messaging."
+}

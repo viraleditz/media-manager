@@ -11,12 +11,28 @@ The synthetic workflow tests cover two recordings with a 350 ms offset, an in-ta
 
 The measured local benchmark produced **12 byte-identical editor copies** at both worker settings. A fresh job directory was created for each trial. Trials alternated their order and included ingest, SHA-256 archive readback, preparation, waveform matching, synthetic mic decisions, both-angle rendering, output checks, issue measurement and the editor guide. Fixture generation was outside the clock. Exact per-run timings and medians are in [benchmark.json](benchmark.json). OS file caches were available to both settings. The benchmark does not measure real human listening, USB transfer, model inference, remote API throttling, upload bandwidth or remote message delivery. Time those stages separately on the next production shoot before quoting a whole-job improvement.
 
-The published benchmark checked **192 audible windows** and took a median **9.48 seconds sequentially** and **3.51 seconds with four workers** (2.70×). The jobs contained six synthetic two-angle takes. Use the benchmark command on the intended runner to select its worker count.
+| Release | Median, one worker | Median, four workers | Speedup | Decoded audio windows |
+| --- | ---: | ---: | ---: | ---: |
+| [1.0.0](benchmark.json) | 9.48 s | 3.51 s | 2.70× | 192 |
+| [1.0.1](benchmark-v1.0.1.json) | 14.46 s | 5.12 s | 2.82× | 208 |
+
+Each comparison uses the same version at both worker settings. Local machine load differed between releases. Use the command above on the intended runner to choose its worker count.
+
+## Quiet dialogue regression
+
+The [simultaneous-source fixture](../examples/dialogue_levels.py) generates modulated tones and room noise. At default settings, angle A records the same event 35 dB below B. With A selected, 1.0.0 accepted the A editor copy at −47.1 LUFS, including its waveform check. In 1.0.1 the render refuses this selection. B produces −12.0 LUFS on both angles, with 20 checked waveform/level windows. Those are measured fixture results, not dialogue delivery targets.
+
+The [executable regressions](../tests/test_audibility.py) also exercise a 23 dB drop partway through one take, loud clipped or noisy alternatives, a quiet clean recording raised by 28 dB, an independently attenuated encode, and an old receipt presented for handoff. With the quiet clean mic raised, all four angle/defect combinations measured between −19.1 and −18.9 LUFS. A 30 dB level reduction applied after encoding failed the independent output check even though the timing still matched.
+
+```sh
+.venv/bin/python -m unittest discover -s tests -p test_audibility.py -v
+.venv/bin/python examples/dialogue_levels.py /tmp/ve-dialogue --quiet-after 4 --loss-db 23
+```
 
 ## Tested paths
 
 - macOS arm64, Python 3.14.7, NumPy 2.3.5, SciPy 1.17.0 and FFmpeg 9.0.1.
-- A separate clean checkout and new virtual environment installed the pinned dependencies, passed all seven regression tests, generated a timestamped still, and rediscovered the known two-angle match through the documented CLI.
+- For 1.0.0, a separate clean checkout and new virtual environment installed the pinned dependencies, passed all seven original regression tests, generated a timestamped still, and rediscovered the known two-angle match through the documented CLI. The 1.0.1 suite adds four dialogue audibility regressions.
 - A generated spoken sentence was transcribed using the installed whisper.cpp CLI and a local large-v3-turbo model. The exported transcript contained both expected lines with timestamps.
 - The macOS USB adapter compiled and listed available capture devices. A fresh physical iPhone import with the release binary and a tap-through of the iOS Shortcuts interface were not exercised in this test. The host-side Shortcuts command returned the real local job count.
 - The Google Drive publisher verifies the authenticated Drive identity, original hashes, decision-specific rendered hashes, remote hashes and IDs. Tests use a simulated remote for reproducibility. Use the receipt from the particular team's authorized live delivery to establish cloud completion.
@@ -26,4 +42,6 @@ No client recordings, transcript extracts, footage links, recipients, identifier
 
 ## Release security checks
 
-The pinned Python dependency audit reported no known advisories on December 10, 2026. Bandit checked the runner and phone adapter and reported zero medium or high findings after the Drive identity request was restricted to a fixed HTTPS host without redirects. The scoped Codex Security scan of the archive/Drive boundary and phone runner stopped at its configured cost ceiling during threat modeling. It did not complete a vulnerability review. The tests independently exercise account mismatch, remote checksum mismatch and source tampering. Reassess the release for each deployment environment.
+For 1.0.1 on December 10, 2026, Codex Security's scoped static review of the new audibility module returned zero findings. It traced the numerical inputs to their production callers. Bandit reported zero medium or high findings across the Python runner and adapters. The audit of the two pinned Python dependencies reported no known advisories.
+
+For 1.0.0, the pinned Python dependency audit reported no known advisories on December 10, 2026. Bandit checked the runner and phone adapter and reported zero medium or high findings after the Drive identity request was restricted to a fixed HTTPS host without redirects. The scoped Codex Security scan of the archive/Drive boundary and phone runner stopped at its configured cost ceiling during threat modeling. It did not complete a vulnerability review. The tests independently exercise account mismatch, remote checksum mismatch and source tampering. Reassess the release for each deployment environment.

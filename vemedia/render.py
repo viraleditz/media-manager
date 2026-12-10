@@ -20,6 +20,7 @@ from .store import (
     picture_properties,
 )
 from .sync import ncc
+from .audibility import POLICY, output_level, screen_selection
 
 
 @lru_cache
@@ -74,6 +75,7 @@ def spans(job, decisions):
                 type(ch) is not int or not 0 <= ch < info["channels"]
             ):
                 raise ValueError("Channel unavailable")
+            audition = screen_selection(job, entries, match, row)
             for target in (a, b):
                 start, end = (
                     (lo, hi)
@@ -95,6 +97,7 @@ def spans(job, decisions):
                         "channel": ch,
                         "gain": gain,
                         "basis": row["listening_note"],
+                        "audibility": audition,
                     }
                 )
     return by_file
@@ -135,7 +138,7 @@ def sequence(job, entries, target, edited):
         out.append(native(cursor, duration))
     compact = []
     for r in out:
-        keys = ("source", "ratio", "shift", "channel", "gain", "basis")
+        keys = ("source", "ratio", "shift", "channel", "gain", "basis", "audibility")
         if (
             compact
             and all(compact[-1].get(k) == r.get(k) for k in keys)
@@ -254,11 +257,18 @@ def output_qc(job, entries, target, output, segments):
                     raise ValueError(
                         f"Rendered audio disagrees with selected source at {center:.2f}s"
                     )
+                active = output_level(
+                    y,
+                    x[j : j + len(y)],
+                    r["gain"],
+                    r.get("audibility", {}).get("content") == "dialogue",
+                )
                 points.append(
                     {
                         "at": round(center, 3),
                         "offset_ms": round(drift * 1000, 2),
                         "correlation": round(float(hits[j]), 3),
+                        "rendered_active_dbfs": active,
                     }
                 )
         del test
@@ -300,6 +310,7 @@ def output_qc(job, entries, target, output, segments):
         "video_packet_sha256": expected_hash.split("=")[-1],
         "picture": original["picture"],
         "levels": report,
+        "audio_qc_policy": POLICY,
         "audio_validation_windows": points,
     }
 
@@ -317,7 +328,8 @@ def render_one(job, target, edited):
             raise ValueError(f"Changed archive source: {k}")
     key = hashlib.sha256(
         json.dumps(
-            [target, seq, [entries[k]["sha256"] for k in sources]], sort_keys=True
+            [POLICY, target, seq, [entries[k]["sha256"] for k in sources]],
+            sort_keys=True,
         ).encode()
     ).hexdigest()
     # Per-version destinations keep any previously delivered copy retrievable.
@@ -325,7 +337,11 @@ def render_one(job, target, edited):
     receipt = out.with_suffix(".receipt.json")
     if receipt.is_file() and out.is_file():
         checked = read(receipt)
-        if checked.get("plan") == key and checksum(out) == checked.get("sha256"):
+        if (
+            checked.get("plan") == key
+            and checked.get("audio_qc_policy") == POLICY
+            and checksum(out) == checked.get("sha256")
+        ):
             return checked
         raise ValueError("Existing output differs from its receipt")
     out.parent.mkdir(parents=True, exist_ok=True)

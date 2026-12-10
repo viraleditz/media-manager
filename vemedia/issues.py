@@ -4,11 +4,12 @@ from pathlib import Path
 import math
 import numpy as np
 from .store import RATE, VIDEO, analysis_dir, audio_data, read
+from .audibility import QUIET_DBFS, stats
 
 SEVERITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 
-def source_ranges(job, key, entries, channel=None):
+def source_ranges(job, key, entries, channel=None, gain=0):
     """Detect sustained silence and clipping in the audio actually selected for a picture."""
     info = read(analysis_dir(job, entries[key]) / "probe.json")
     if not info["channels"]:
@@ -35,6 +36,15 @@ def source_ranges(job, key, entries, channel=None):
                 and np.mean(y[:, 0] * y[:, 1]) / np.sqrt(energy[0] * energy[1]) < -0.85
             ):
                 kind = "opposed stereo channels may cancel in mono"
+        if kind is None:
+            activity = stats(np.mean(y, axis=1) * 32768)
+            if (
+                activity
+                and -63 < activity[0]
+                and activity[0] + gain < QUIET_DBFS
+                and activity[1] >= 7
+            ):
+                kind = "low active level on possible dialogue"
         if kind:
             lo = max(0.0, start / RATE + info["audio_offset"])
             hi = min(info["duration"], (start + len(y)) / RATE + info["audio_offset"])
@@ -118,10 +128,17 @@ def collect(job, entries, renders, manual):
         )
         for r in seq:
             donor = r["source"]
-            selection = (donor, r.get("channel"))
+            selection = (donor, r.get("channel"), r.get("gain", 0))
             if selection not in flags:
-                flags[selection] = source_ranges(job, donor, entries, r.get("channel"))
+                flags[selection] = source_ranges(
+                    job, donor, entries, r.get("channel"), r.get("gain", 0)
+                )
             for kind, lo, hi in flags[selection]:
+                if (
+                    kind == "low active level on possible dialogue"
+                    and r.get("audibility", {}).get("content") == "ambience"
+                ):
+                    continue
                 start = max(r["start"], (lo - r["shift"]) / r["ratio"])
                 end = min(r["end"], (hi - r["shift"]) / r["ratio"])
                 if end - start < 1.5:
@@ -134,7 +151,9 @@ def collect(job, entries, renders, manual):
                     for f in findings
                 ):
                     continue
-                quiet = "silence" in kind or "missing" in kind
+                quiet = (
+                    "silence" in kind or "missing" in kind or "low active level" in kind
+                )
                 channel_issue = "stereo channel" in kind
                 findings.append(
                     {

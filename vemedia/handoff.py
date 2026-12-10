@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import quote
 from .store import analysis_dir, archive_path, checksum, command, read, save, VIDEO
 from .issues import collect
+from .audibility import require_current
 
 
 def text_file(path, txt):
@@ -81,6 +82,7 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
     renders = (
         read(job / "active-edits.json") if (job / "active-edits.json").exists() else {}
     )
+    require_current(renders)
     stage = job / "guide"
     if folder_url and not re.fullmatch(r"https://[^\s]+", folder_url):
         raise ValueError("Use an HTTPS team folder link")
@@ -392,6 +394,7 @@ def deliver(job, remote, expected_email):
     if account.casefold() != expected_email.casefold() or "@" not in expected_email:
         raise ValueError("Remote identity did not match the requested team account")
     plan = read(job / "handoff.json")
+    require_current(plan["renders"])
     actual_renders = (
         read(job / "active-edits.json") if (job / "active-edits.json").exists() else {}
     )

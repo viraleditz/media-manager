@@ -6,10 +6,10 @@ digraph workflow {
   archive [label="Hash while copying\nindependent archive readback"];
   analyze [label="One decode per\nunique recording"];
   sync [label="Waveform anchors\noffset + drift"];
-  review [label="Listen per range\nchoose mic + channel"];
-  editor [label="Both full-length angles\nverify picture and sound"];
+  review [label="Listen per speaker and range\nscreen mic, noise and active level"];
+  editor [label="Both full-length angles\nverify picture, sync and decoded level"];
   native [label="Original sound for\nsolo / uncertain ranges"];
-  guide [label="Editor guide, transcripts,\nranked cuts + audio map"];
+  guide [label="Editor guide, transcripts,\nranked cuts + audio holds"];
   drive [label="Team Drive\nverify remote contents"];
   source -> archive -> analyze -> sync -> review -> editor -> guide -> drive;
   sync -> native [label="no match"];native -> guide;
