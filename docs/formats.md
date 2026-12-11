@@ -10,6 +10,14 @@ The input for `handoff --review PATH` is a JSON array. An assembly involving thr
 [{"rank":1,"source":"A/take0.mov","start":2.0,"end":6.0,"title":"Why the sound changes halfway through","category":"Demonstration","assembly":"Use B/take0.mov at 1.65–5.65 seconds as the reverse angle.","reason":"The A/B comparison makes the change audible."}]
 ```
 
+Rows may include `owner` and `deadline` when an assignment exists. The short guide shows up to three eligible cuts. The CSV keeps all ranks. Supply a private JSON array to `handoff --exclusions FILE`, for example:
+
+```json
+[{"source":"A/take0.mov","start":0.5,"end":2.0,"note":"Skip the off-record introduction."}]
+```
+
+Use a neutral instruction suitable for editors. Map the restricted time to every affected source. Primary-source overlaps are marked excluded. When any exclusions exist, each remaining proposed cut needs `"exclusions_checked":true` after the reviewer checks all assembly sources. Exclusions persist across handoff retries. Supply an explicitly reviewed empty array to clear them. Restrict sharing of an entire source by keeping it outside the delivery job. The time range setting governs editorial use of media shared with authorized editors.
+
 ## Mic decisions
 
 `match` writes a measured match and proposed ranges under `decisions/`. Retain that filename and its match record. Edit the proposed ranges. Rows with a null mic selection stay native. A render of a complete edition takes all its reviewed decision files together. A later render with a subset changes the active index to that subset. Existing editor copies are retained.

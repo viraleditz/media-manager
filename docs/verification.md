@@ -19,6 +19,28 @@ The measured local benchmark produced **12 byte-identical editor copies** at bot
 
 Each comparison uses the same version at both worker settings. Local machine load differed between releases. Use the command above on the intended runner to choose its worker count.
 
+## Verified transfers in 1.1.0
+
+The transfer benchmark compares this publisher with the actual 1.0.3 publisher using generated media, real rclone and separate empty destinations. The runner-to-storage path is capped at 6 MiB/s. Remote-to-remote copies use the same local backend. Google authentication and Drive object IDs are simulated. Each edition's final file paths and SHA-256 digests must match between implementations. Fixture generation, operator review and media processing are outside the timer.
+
+| 313-file fixture, three alternating rounds | 1.0.3 median | 1.1.0 median |
+| --- | ---: | ---: |
+| First delivery | 7.00 s | 7.00 s |
+| Recheck the completed edition | Immutable guide timestamp error | 0.225 s |
+| New edition reusing all 313 media files | 7.02 s | 0.573 s |
+
+Reissuing unchanged footage was 12.26× faster. The initial upload remained bandwidth-bound. Across the two editions 630 files matched byte for byte, including link-rewritten guides. [Raw timings](benchmark-delivery-v1.1.0.json)
+
+In a second run, the initial edition contained 235 files and another 78 arrived for the revision. Publishing the full 313-file edition took **2.17 s**, down from **6.92 s** (3.19×; 31.4% of the previous time). All 552 output files across the two editions matched the baseline, including the guides. The initial 235-file upload took 5.24 s versus 5.27 s. These numbers apply to the delivery stage under the test conditions. [Late-media timings](benchmark-late-media-v1.1.0.json)
+
+```sh
+git clone --branch v1.0.3 --depth 1 https://github.com/viraleditz/media-manager.git /tmp/media-manager-baseline
+.venv/bin/python examples/benchmark_delivery.py --baseline /tmp/media-manager-baseline
+.venv/bin/python examples/benchmark_delivery.py --baseline /tmp/media-manager-baseline --late-files 78
+```
+
+Intake, render and handoff write stage times to the private job. Use `examples/time_budget.py --help` to compare the next real job against a matching baseline from first intake to verified Drive delivery. Record the team notification separately. Tests cover partial resume, corrupt objects, duplicate paths, missing provider hashes, account mismatch, prior-edition matching, changed files, editorial exclusions and readback of previously archived files.
+
 ## Quiet dialogue regression
 
 The [simultaneous-source fixture](../examples/dialogue_levels.py) generates modulated tones and room noise. At default settings, angle A records the same event 35 dB below B. With A selected, 1.0.0 accepted the A editor copy at −47.1 LUFS, including its waveform check. In 1.0.1 the render refuses this selection. B produces −12.0 LUFS on both angles, with 20 checked waveform/level windows. Those are measured fixture results, not dialogue delivery targets.
@@ -44,6 +66,8 @@ The [repair-gate tests](../tests/test_repair_gate.py) cover a previously ready j
 No client recordings, transcript extracts, footage links, recipients, identifiers or accounts are included in these examples.
 
 ## Release security checks
+
+On December 10, 2026, Bandit reported zero medium or high findings for the 1.1.0 runner and modules. A dependency audit found no known advisories for the two pinned packages. The separate Codex Security scan scoped to the transfer module stopped at its cost ceiling during preflight. Its vulnerability review is incomplete.
 
 For 1.0.3 on December 10, 2026, Bandit reported zero medium or high findings and the pinned dependency audit reported no known advisories. The separate scoped Codex Security review of the repair gate stopped at its cost ceiling while reviewing files. Its final report retained zero findings and marked the scan incomplete.
 

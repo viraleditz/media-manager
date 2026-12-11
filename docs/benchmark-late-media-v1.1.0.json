@@ -1,0 +1,65 @@
+{
+  "files": 313,
+  "new_media_files_in_revision": 78,
+  "kib_per_file": 128,
+  "rounds": 3,
+  "angle": "verified original delivery plus two linked guide files",
+  "backend": "real rclone local; Google identity and IDs simulated",
+  "uplink_limit_MiB_per_second": 6,
+  "resume_null": "v1.0.3 immutable timestamp mismatch on an unchanged guide",
+  "rclone": "rclone v1.73.4",
+  "identical_output_files": 552,
+  "seconds": {
+    "baseline": {
+      "cold": [
+        5.2404,
+        5.2796,
+        5.272
+      ],
+      "resume": [
+        null,
+        null,
+        null
+      ],
+      "revision": [
+        6.9218,
+        6.921,
+        6.9476
+      ]
+    },
+    "current": {
+      "cold": [
+        5.2435,
+        5.2033,
+        5.2507
+      ],
+      "resume": [
+        0.2019,
+        0.1687,
+        0.1966
+      ],
+      "revision": [
+        2.1378,
+        2.1718,
+        2.2115
+      ]
+    }
+  },
+  "median_seconds": {
+    "baseline": {
+      "cold": 5.272,
+      "resume": null,
+      "revision": 6.9218
+    },
+    "current": {
+      "cold": 5.2435,
+      "resume": 0.1966,
+      "revision": 2.1718
+    }
+  },
+  "speedup": {
+    "cold": 1.01,
+    "resume": null,
+    "revision": 3.19
+  }
+}

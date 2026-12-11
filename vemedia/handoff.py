@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import quote
 from .store import (
@@ -18,6 +19,7 @@ from .store import (
     signature,
     VIDEO,
 )
+from .transfer import inventory as remote_inventory, publish_group
 from .issues import collect
 from .audibility import require_current
 from .repair import HANDOFF_POLICY, disposition, require_ready, update_review
@@ -86,7 +88,34 @@ def transcribe(job, model, executable):
         save(path, {"model": model_hash, "segments": segments})
 
 
-def handoff(job, review_path, issue_path=None, folder_url=None):
+def exclusions_for(job, entries, supplied):
+    cached = job / "Internal" / "editorial-exclusions.json"
+    rows = (
+        read(supplied)
+        if supplied is not None
+        else read(cached) if cached.exists() else []
+    )
+    if not isinstance(rows, list):
+        raise ValueError("Editorial exclusions must be a list")
+    for row in rows:
+        key = row["source"]
+        if (
+            key not in entries
+            or not isinstance(row.get("note"), str)
+            or not row["note"].strip()
+        ):
+            raise ValueError(
+                "Each exclusion needs a known source and a short editor instruction"
+            )
+        duration = read(analysis_dir(job, entries[key]) / "probe.json")["duration"]
+        if not 0 <= row["start"] < row["end"] <= duration + 0.001:
+            raise ValueError("Exclusion outside source")
+    if supplied is not None:
+        save(cached, rows)
+    return rows
+
+
+def handoff(job, review_path, issue_path=None, folder_url=None, exclusions_path=None):
     # A failed rebuild must not leave an earlier delivery plan authorized.
     stage = job / "guide"
     previous = read(job / "handoff.json") if (job / "handoff.json").exists() else {}
@@ -100,6 +129,7 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
     text_file(stage / "START HERE.md", "# Handoff pending\n\n" + block_text + "\n")
     entries = read(job / "inventory.json")
     review = read(review_path) if review_path else []
+    exclusions = exclusions_for(job, entries, exclusions_path)
     renders = (
         read(job / "active-edits.json") if (job / "active-edits.json").exists() else {}
     )
@@ -175,17 +205,30 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
                         "reason",
                     )
                 },
+                "owner": row.get("owner", ""),
+                "deadline": row.get("deadline", ""),
                 "in": timestamp(start),
                 "out": timestamp(end),
                 "status": (
-                    "hold"
+                    "excluded"
                     if any(
-                        r["source"] == k
-                        and r["hold"]
-                        and max(start, r["start"]) < min(end, r["end"])
-                        for r in issues
+                        r["source"] == k and max(start, r["start"]) < min(end, r["end"])
+                        for r in exclusions
                     )
-                    else "cut"
+                    else (
+                        "review exclusions"
+                        if exclusions and row.get("exclusions_checked") is not True
+                        else (
+                            "hold"
+                            if any(
+                                r["source"] == k
+                                and r["hold"]
+                                and max(start, r["start"]) < min(end, r["end"])
+                                for r in issues
+                            )
+                            else "cut"
+                        )
+                    )
                 ),
                 "use_this_file": next(
                     x["use_this_file"] for x in inventory if x["original"] == k
@@ -307,6 +350,8 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
             "status",
             "category",
             "title",
+            "owner",
+            "deadline",
             "source",
             "in",
             "out",
@@ -322,6 +367,12 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
         folder_url or "Add the verified team folder link before sending.",
         "",
     ]
+    rules = [
+        f"{r['source']} {timestamp(r['start'])}–{timestamp(r['end'])} · {r['note']}"
+        for r in exclusions
+    ]
+    if rules:
+        team += ["Client exclusions · keep these out of every edit", *rules, ""]
     if pending:
         team.append("Unavailable dialogue and prepared edit decisions")
         for r in pending:
@@ -332,12 +383,16 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
         team.append("No unavailable dialogue reported.")
     team += [
         "",
-        "Open 00 START HERE. Use originals.csv for the editor copy and audio-map.csv for the mic on each span.",
+        "Open 00 START HERE for the first cuts and checked media. Numbered folders follow filming order. Titles and ranks are suggestions. Honor assigned deadlines and client exclusions.",
         "First cuts",
     ]
+
+    def assignment(row):
+        return "".join(" · " + str(row[k]) for k in ("owner", "deadline") if row[k])
+
     for r in ready[:3]:
         team.append(
-            f"{r['rank']}. {r['title']} · {r['source']} {r['in']}–{r['out']}. {r['assembly']}"
+            f"{r['rank']}. {r['title']} · {r['source']} {r['in']}–{r['out']}. {r['assembly']}{assignment(r)}"
         )
     if not ready:
         team.append("No approved ranked cuts are available.")
@@ -350,18 +405,23 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
         "Open the source link for each ranked cut or use the use_this_file column in originals.csv. Ranges outside approved overlaps retain the camera audio.",
         f"{len(pending)} timecoded dialogue holds. Read audio-issues.csv for the prepared edit decisions. Held lines are excluded from the first cuts.",
         "",
+        "Folder numbers follow filming order. Choose your best cut and on-screen title. Keep the original filename in your edit notes. Check any assigned deadline first.",
+        "",
+        *(["## Client exclusions", "", *rules, ""] if rules else []),
         "## First cuts",
         "",
     ]
-    for row in ready:
+    for row in ready[:3]:
         lines.append(
-            f"{row['rank']}. **{row['title']}** · {row['category']} · [{row['source']}]({quote('../'+row['use_this_file'])}) · {row['in']}–{row['out']} · {row['reason']} · {row['assembly']}"
+            f"{row['rank']}. **{row['title']}** · {row['category']} · [{row['source']}]({quote('../'+row['use_this_file'])}) · {row['in']}–{row['out']} · {row['reason']} · {row['assembly']}{assignment(row)}"
         )
     if not ready:
         lines.append(
             "No ranked cuts supplied. Review footage and add editorial decisions."
         )
     lines += [
+        "",
+        "Open ranked-cuts.csv for every candidate, original filename, time range, assignment and assembly. For audio questions, send the media manager the filename and timecode.",
         "",
         "## Transcript coverage",
         "",
@@ -402,7 +462,10 @@ def handoff(job, review_path, issue_path=None, folder_url=None):
     }
 
 
-def deliver(job, remote, expected_email):
+def deliver(job, remote, expected_email, reuse_from=None):
+    started = time.monotonic()
+    if (job / "delivery.json").exists():
+        save(job / "delivery.json", {"verified": False, "destination": remote})
     plan = read(job / "handoff.json")
     require_ready(plan)
     if not re.fullmatch(r"[a-zA-Z0-9_-]+:[^\n\r]+", remote) or ".." in remote.partition(
@@ -413,7 +476,24 @@ def deliver(job, remote, expected_email):
     import configparser
     import http.client
 
-    name = remote.split(":")[0]
+    name, _, folder = remote.partition(":")
+    if any(part in ("", ".", "..") for part in folder.rstrip("/").split("/")):
+        raise ValueError("Choose an explicit shoot folder below the remote root")
+    if reuse_from:
+        old_remote, sep, old_folder = reuse_from.rstrip("/").partition(":")
+        if (
+            not sep
+            or old_remote != name
+            or any(ord(c) < 32 for c in reuse_from)
+            or any(part in ("", ".", "..") for part in old_folder.split("/"))
+            or folder.rstrip("/") == old_folder
+            or folder.rstrip("/").startswith(old_folder + "/")
+            or old_folder.startswith(folder.rstrip("/") + "/")
+        ):
+            raise ValueError(
+                "Choose a separate previous edition on the same team remote"
+            )
+        reuse_from = reuse_from.rstrip("/")
     command("rclone", "about", name + ":", "--json")
     # rclone Drive lacks UserInfo; verify the same remote against Google's about API.
     # Keep its access token in memory and never put it in a URL, log or subprocess argv.
@@ -463,70 +543,16 @@ def deliver(job, remote, expected_email):
             "Original inventory changed. Rebuild the handoff before delivery."
         )
 
-    def send(src, dst, files=None):
-        args = []
-        if files:
-            args = ["--files-from-raw", str(files)]
-        command("rclone", "copy", src, dst, "--immutable", *args)
-        command("rclone", "check", src, dst, "--one-way", *args)
-
-    def verify_remote_hashes(dst, expected):
-        # rclone check can use size alone on providers with no common hash. In that
-        # case explicitly read the remote bytes back before declaring completion.
-        listing = json.loads(
-            command("rclone", "lsjson", dst, "--recursive", "--files-only", "--hash")
-        )
-        by_key = {x["Path"]: x for x in listing}
-        if len(by_key) != len(listing):
-            raise ValueError(
-                "Duplicate paths in remote folder; use a unique shoot destination"
-            )
-        for key in expected:
-            row = by_key.get(key)
-            if not row or int(row["Size"]) != expected[key].stat().st_size:
-                raise ValueError(f"Remote inventory differs: {key}")
-            algos = {
-                a.lower().replace("-", ""): d
-                for a, d in (row.get("Hashes") or {}).items()
-                if d
-            }
-            algo = next((a for a in ("sha256", "sha1", "md5") if a in algos), None)
-            if algo:
-                import hashlib
-
-                with expected[key].open("rb") as f:
-                    local = hashlib.file_digest(f, algo).hexdigest()
-                if local.lower() != algos[algo].lower():
-                    raise ValueError(f"Remote hash differs: {key}")
-            else:
-                # Incremental per-file download avoids buffering a complete recording.
-                import subprocess, hashlib
-
-                with subprocess.Popen(
-                    ["rclone", "cat", dst.rstrip("/") + "/" + key],
-                    stdout=subprocess.PIPE,
-                ) as sub:
-                    h = hashlib.file_digest(sub.stdout, "sha256").hexdigest()
-                    if sub.wait() or h != checksum(expected[key]):
-                        raise ValueError(f"Remote byte verification failed: {key}")
-        if any(not by_key[k].get("ID") for k in expected):
-            raise ValueError("Drive readback did not return file IDs")
-        return {
-            k: "https://drive.google.com/file/d/" + by_key[k]["ID"] + "/view"
-            for k in expected
-        }
-
     base = remote.rstrip("/")
     remote_links = {}
     folder_link = None
     sources = {
         x["original"]: archive_path(job, x["original"]) for x in plan["inventory"]
     }
-    if any(
-        checksum(sources[x["original"]]) != x["original_sha256"]
-        for x in plan["inventory"]
-    ):
-        raise ValueError("Archive changed since handoff")
+    command("rclone", "mkdir", base)
+    existing = remote_inventory(command, base)
+    previous = remote_inventory(command, reuse_from) if reuse_from else {}
+    submitted = reused = copied = 0
     for group, root, rows in [
         ("Originals", job / "Originals", sources),
         (
@@ -545,14 +571,23 @@ def deliver(job, remote, expected_email):
     ]:
         if not rows:
             continue
-        if group == "Editor copies" and any(
-            checksum(job / r["file"]) != r["sha256"] for r in plan["renders"].values()
-        ):
-            raise ValueError("Editor copy changed")
-        if group == "00 START HERE" and any(
-            checksum(p) != plan["guide_hashes"][k] for k, p in rows.items()
-        ):
-            raise ValueError("Guide changed")
+        stamps = {}
+        if group == "Originals":
+            hashes = {k: r["sha256"] for k, r in actual_inventory.items()}
+            stamps = {k: r.get("archive_stat") for k, r in actual_inventory.items()}
+        elif group == "Editor copies":
+            hashes = {
+                r["file"].removeprefix("Editor copies/"): r["sha256"]
+                for r in plan["renders"].values()
+            }
+        else:
+            hashes = plan["guide_hashes"]
+            if any(
+                not p.resolve().is_relative_to(root.resolve())
+                or checksum(p) != hashes[k]
+                for k, p in rows.items()
+            ):
+                raise ValueError("Guide changed or is outside the guide folder")
         if group == "00 START HERE":
             folder = json.loads(command("rclone", "lsjson", base, "--stat"))
             if not folder.get("ID") or not folder.get("IsDir"):
@@ -561,6 +596,8 @@ def deliver(job, remote, expected_email):
             root = job / "verified-cloud-guide"
             for key, src in rows.items():
                 target = root / key
+                if not target.resolve().is_relative_to(root.resolve()):
+                    raise ValueError("Cloud guide target is outside the guide folder")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, target)
             guide = (root / "START HERE.md").read_text()
@@ -571,24 +608,24 @@ def deliver(job, remote, expected_email):
             message[1] = folder_link
             text_file(root / "team-message.txt", "\n".join(message) + "\n")
             rows = {key: root / key for key in rows}
-        if any("\n" in k or "\r" in k for k in rows):
-            raise ValueError("Line breaks in source filenames need manual delivery")
-        with tempfile.NamedTemporaryFile(
-            dir=job, mode="w", delete=False, encoding="utf-8"
-        ) as f:
-            f.write("\n".join(rows) + "\n")
-            names = Path(f.name)
-        try:
-            dst = base + "/" + group
-            send(root, dst, names)
-            remote_links.update(
-                {
-                    group + "/" + k: url
-                    for k, url in verify_remote_hashes(dst, rows).items()
-                }
-            )
-        finally:
-            names.unlink(missing_ok=True)
+            hashes = {k: checksum(path) for k, path in rows.items()}
+        links, sent, matched, cloud_copy = publish_group(
+            command,
+            base,
+            group,
+            root,
+            rows,
+            hashes,
+            stamps,
+            existing,
+            job,
+            reuse_from,
+            previous,
+        )
+        remote_links.update({group + "/" + k: url for k, url in links.items()})
+        submitted += sent
+        reused += matched
+        copied += cloud_copy
     out = {
         "destination": remote,
         "url": folder_link,
@@ -596,6 +633,10 @@ def deliver(job, remote, expected_email):
         "originals": len(sources),
         "editor_copies": len(plan["renders"]),
         "guide_files": len(plan["guide_hashes"]),
+        "bytes_submitted": submitted,
+        "bytes_requested_from_previous_edition": copied,
+        "bytes_already_verified": reused,
+        "delivery_seconds": round(time.monotonic() - started, 3),
         "verified": True,
     }
     save(job / "delivery.json", out)

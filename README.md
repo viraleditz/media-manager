@@ -4,6 +4,17 @@ Give editors either full-length camera angle with the clearest available dialogu
 
 **Start here:** Download a [release](https://github.com/viraleditz/media-manager/releases) or clone the repository. Give [SKILL.md](SKILL.md) to your assistant. For a phone-only chat, follow the [iPhone instructions](docs/iphone.md). All heavy processing runs on your workstation or a runner that can read your footage. No AI service, account or model key is required for local processing.
 
+## Repeat a shoot faster
+
+A new shoot uses the same intake, audio checks and editor handoff. A rerun checks the destination and sends missing files. For a corrected edition, identify the earlier approved Drive folder to reuse unchanged media. Each edition gets its own checked files and guide links.
+
+```sh
+.venv/bin/python media.py --job JOB deliver --remote team:Shoot/Edition-2 --team-email editors@example.org --reuse-from team:Shoot/Edition-1
+.venv/bin/python examples/time_budget.py --baseline-hours 12 --pending-gb 120 --upload-mbps 100 --reserve-minutes 30
+```
+
+Replace the example paths, account and measurements with the current shoot's details. The editor opens one page with client exclusions and up to three suggested cuts. The full ranked sheet retains original filenames and exact timecodes. [Measured performance and reproduction](docs/verification.md)
+
 ## Install once
 
 For an assistant with a skills directory, unpack the release ZIP there and enable the `viral-editz-media-manager` skill. Others can read the same SKILL.md from any checkout. Install the runner dependencies on the computer doing the processing.

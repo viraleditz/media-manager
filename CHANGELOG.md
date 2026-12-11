@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.1.0
+
+Verified deliveries resume from a folder inventory. A revised edition can copy identical media from a previous approved folder on the same Drive remote. The runner verifies the new file IDs and checksums, delivers changed files, and records byte counts and elapsed time. Intake reuses the independent archive readback performed during the same command. The editor guide opens with client exclusions, up to three suggested cuts and supplied assignments. The full rankings and transcripts remain available. [Measurements and test coverage](docs/verification.md)
+
 ## 1.0.3
 
 The media manager owns audio repair through a verified editor copy. Pending, improved and REVIEW rows persist in a private queue and block team delivery. Unrecoverable words require checked source comparisons and a specific alternate, clean cut or pickup. Native-only originals require listening coverage. Added single-angle repair plans, time-aligned spectral denoise, and a source-versus-output capture metadata check. Existing source archives and mic decisions are reusable. Re-render before rebuilding an existing handoff.

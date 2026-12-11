@@ -29,6 +29,22 @@ class Workflow(unittest.TestCase):
     def run_tool(self, *args):
         return main(parser().parse_args(["--job", str(self.job), *args]))
 
+    def test_start_reuses_only_this_invocations_archive_readback(self):
+        from unittest.mock import patch
+
+        job2 = self.root / "new-job"
+        src = f'A={self.src/"A"}'
+        with patch("vemedia.store.checksum", wraps=checksum) as hashing:
+            main(parser().parse_args(["--job", str(job2), "start", src]))
+            self.assertTrue(
+                any(".ingest-" in str(c.args[0]) for c in hashing.call_args_list)
+            )
+            archived = (job2 / "Originals/A/take0.mov").resolve()
+            self.assertNotIn(archived, [c.args[0] for c in hashing.call_args_list])
+            hashing.reset_mock()
+            main(parser().parse_args(["--job", str(job2), "start", src]))
+            self.assertIn(archived, [c.args[0] for c in hashing.call_args_list])
+
     def test_full_pipeline(self):
         self.assertEqual(self.run_tool("verify")["verified_files"], 2)
         d = self.run_tool("match", "A/take0.mov", "B/take0.mov", "--range-seconds", "5")

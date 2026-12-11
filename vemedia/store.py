@@ -115,7 +115,7 @@ def archive_path(job, key):
     return p
 
 
-def ingest(job, specs):
+def ingest(job, specs, checked_now=None):
     journal = job / "inventory.json"
     entries = read(journal) if journal.exists() else {}
     roots = read(job / "sources.json") if (job / "sources.json").exists() else {}
@@ -195,6 +195,8 @@ def ingest(job, specs):
                     "archive_stat": signature(dst),
                 }
                 save(journal, entries)
+                if checked_now is not None:
+                    checked_now[key] = entries[key]["archive_stat"]
             finally:
                 temp.unlink(missing_ok=True)
     if not entries:
@@ -202,10 +204,13 @@ def ingest(job, specs):
     return {"files": len(entries), "bytes": sum(x["bytes"] for x in entries.values())}
 
 
-def verify(job):
+def verify(job, checked_now=None):
     entries = read(job / "inventory.json")
     for key, entry in entries.items():
-        if checksum(archive_path(job, key)) != entry["sha256"]:
+        path = archive_path(job, key)
+        if checked_now is not None and checked_now.get(key) == signature(path):
+            continue
+        if checksum(path) != entry["sha256"]:
             raise ValueError(f"Archive checksum mismatch: {key}")
     return {"verified_files": len(entries), "sha256": True}
 

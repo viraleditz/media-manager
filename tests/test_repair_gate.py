@@ -61,6 +61,51 @@ class RepairGate(unittest.TestCase):
         save(self.findings, [{**self.issue, **fields}])
         return self.cli("handoff", "--issues", str(self.findings))
 
+    def test_operator_exclusions_and_short_editor_guide(self):
+        review = self.root / "ranks.json"
+        exclude = self.root / "exclusions.json"
+        save(
+            exclude,
+            [
+                {
+                    "source": self.source,
+                    "start": 0,
+                    "end": 1,
+                    "note": "Skip the opening.",
+                }
+            ],
+        )
+        rows = [
+            {
+                "source": self.source,
+                "rank": n + 1,
+                "start": n,
+                "end": n + 1,
+                "title": f"Candidate {n+1}",
+                "category": "Demo",
+                "assembly": "One angle",
+                "reason": "Clear answer",
+                "owner": "Lead clipper",
+                "deadline": "Friday",
+                "exclusions_checked": n != 1,
+            }
+            for n in range(6)
+        ]
+        save(review, rows)
+        result = self.cli(
+            "handoff", "--review", str(review), "--exclusions", str(exclude)
+        )
+        self.assertEqual(result["held_cuts"], 2)
+        self.assertEqual(self.cli("handoff", "--review", str(review))["held_cuts"], 2)
+        guide = (self.job / "guide/START HERE.md").read_text()
+        self.assertIn("Skip the opening", guide)
+        self.assertIn("Lead clipper", guide)
+        self.assertIn("Friday", guide)
+        self.assertIn("Candidate 3", guide)
+        self.assertNotIn("Candidate 1", guide)
+        self.assertNotIn("Candidate 6", guide)
+        self.assertIn("Candidate 6", (self.job / "guide/ranked-cuts.csv").read_text())
+
     def test_open_repair_blocks_old_delivery_and_survives_omission(self):
         self.assertTrue(self.cli("handoff")["ready"])
         self.assertFalse(self.handoff()["ready"])

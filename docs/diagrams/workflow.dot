@@ -10,8 +10,10 @@ digraph workflow {
   editor [label="Prepared editor angles\nverify sound, sync, picture + capture metadata"];
   native [label="Native source\nlisten or repair on its own timeline"];
   queue [label="Private media-manager queue\nrepair, re-render and listen"];
-  guide [label="Editor guide, transcripts,\nranked cuts + audio holds"];
-  drive [label="Team Drive\nverify remote contents"];
+  guide [label="Client exclusions + first three cuts\nfull rankings and transcripts"];
+  drive [label="Drive edition\nverify content and file IDs"];
+  prior [label="Previous approved edition"];
+  prior -> drive [label="same-remote copy on SHA-256 match"];
   source -> archive -> analyze -> sync -> review -> editor -> guide -> drive;
   sync -> native [label="no match"];
   native -> review [label="repair"];

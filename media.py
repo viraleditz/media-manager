@@ -7,6 +7,7 @@ import json
 import math
 import os
 import sys
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from vemedia.store import (
@@ -100,6 +101,11 @@ def parser():
     )
     c.add_argument("--review", type=Path)
     c.add_argument(
+        "--exclusions",
+        type=Path,
+        help="Client do-not-use ranges on each applicable angle.",
+    )
+    c.add_argument(
         "--issues",
         type=Path,
         help="Timestamped human or operator-reviewed audio findings.",
@@ -114,6 +120,10 @@ def parser():
     )
     c.add_argument("--remote", required=True)
     c.add_argument("--team-email", required=True)
+    c.add_argument(
+        "--reuse-from",
+        help="Previous approved edition of this shoot on the same remote.",
+    )
     return p
 
 
@@ -140,19 +150,25 @@ def match_pair(job, a, b, hint, step):
     return {"decision": str(dest), "verified": read(dest)["match"]["verified"]}
 
 
-def main(args):
+def run(args):
     job = args.job.expanduser().resolve()
     if args.action in ("start", "ingest"):
         job.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not job.is_dir():
         raise ValueError("Choose the job folder created by ingest.")
     with exclusive(job):
+        if (
+            args.action in ("start", "ingest", "render", "handoff")
+            and (job / "delivery.json").exists()
+        ):
+            save(job / "delivery.json", {"verified": False, "pending": args.action})
         if args.action == "start":
             if args.jobs < 1:
                 raise ValueError("Worker count must be positive")
+            checked_now = {}
             return {
-                "intake": ingest(job, args.sources),
-                "archive": verify(job),
+                "intake": ingest(job, args.sources, checked_now),
+                "archive": verify(job, checked_now),
                 "analysis": prepare(job, args.jobs),
             }
         if args.action == "ingest":
@@ -353,9 +369,32 @@ def main(args):
             transcribe(job, args.model, args.executable)
             return {"finished": True}
         if args.action == "handoff":
-            return handoff(job, args.review, args.issues, args.folder_url)
+            return handoff(
+                job, args.review, args.issues, args.folder_url, args.exclusions
+            )
         if args.action == "deliver":
-            return deliver(job, args.remote, args.team_email)
+            return deliver(job, args.remote, args.team_email, args.reuse_from)
+
+
+def main(args):
+    started = datetime.now(timezone.utc)
+    result = None
+    try:
+        result = run(args)
+        return result
+    finally:
+        job = args.job.expanduser().resolve()
+        if (job / "inventory.json").is_file():
+            event = {
+                "action": args.action,
+                "started": started.isoformat(),
+                "finished": datetime.now(timezone.utc).isoformat(),
+                "verified": bool(result and result.get("verified") is True),
+            }
+            directory = job / "Internal"
+            directory.mkdir(exist_ok=True)
+            with (directory / "stage-times.jsonl").open("a", encoding="utf-8") as log:
+                log.write(json.dumps(event) + "\n")
 
 
 if __name__ == "__main__":
